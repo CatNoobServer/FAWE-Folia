@@ -65,6 +65,20 @@ public abstract class AbstractBukkitGetBlocks<ServerLevel, LevelChunk> extends C
             ServerLevel nmsWorld
     ) throws Exception;
 
+    // FAWE-Folia start - seam for adapters that need to redirect internalCall onto the region thread owning the chunk
+    // under Folia (see PaperweightGetBlocks#internalCallWrapped). Defaults to calling internalCall directly, so adapters
+    // that don't override this are unaffected.
+    protected <T extends Future<T>> T internalCallWrapped(
+            IChunkSet set,
+            Runnable finalizer,
+            int copyKey,
+            LevelChunk nmsChunk,
+            ServerLevel nmsWorld
+    ) throws Exception {
+        return internalCall(set, finalizer, copyKey, nmsChunk, nmsWorld);
+    }
+    // FAWE-Folia end
+
     @Override
     @SuppressWarnings({"rawtypes", "unchecked"})
     public synchronized <T extends Future<T>> T call(IQueueExtent<? extends IChunk> owner, IChunkSet set, Runnable finalizer) {
@@ -132,7 +146,7 @@ public abstract class AbstractBukkitGetBlocks<ServerLevel, LevelChunk> extends C
             ServerLevel nmsWorld
     ) {
         try {
-            return internalCall(set, finalizer, copyKey, nmsChunk, nmsWorld);
+            return internalCallWrapped(set, finalizer, copyKey, nmsChunk, nmsWorld);
         } catch (Throwable e) {
             LOGGER.error("Error performing chunk call at chunk {},{}", chunkX, chunkZ, e);
             return null;

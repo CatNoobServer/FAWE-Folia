@@ -2,6 +2,7 @@ package com.sk89q.worldedit.bukkit.adapter.impl.fawe.v26_1;
 
 import com.fastasyncworldedit.bukkit.adapter.FaweAdapter;
 import com.fastasyncworldedit.bukkit.adapter.NMSRelighterFactory;
+import com.fastasyncworldedit.bukkit.util.FoliaTaskManager;
 import com.fastasyncworldedit.bukkit.util.PaperSupport;
 import com.fastasyncworldedit.core.FaweCache;
 import com.fastasyncworldedit.core.entity.LazyBaseEntity;
@@ -11,6 +12,7 @@ import com.fastasyncworldedit.core.nbt.FaweCompoundTag;
 import com.fastasyncworldedit.core.queue.IBatchProcessor;
 import com.fastasyncworldedit.core.queue.IChunkGet;
 import com.fastasyncworldedit.core.queue.implementation.packet.ChunkPacket;
+import com.fastasyncworldedit.core.util.FoliaSupport;
 import com.fastasyncworldedit.core.util.TaskManager;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
@@ -347,7 +349,14 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
         Preconditions.checkNotNull(entity);
 
         CraftEntity craftEntity = ((CraftEntity) entity);
-        Entity mcEntity = craftEntity.getHandle();
+        Entity mcEntity;
+        // FAWE-Folia start - CraftEntity#getHandle must run on the region thread that owns the entity under Folia
+        if (!FoliaSupport.isFolia()) {
+            mcEntity = craftEntity.getHandle();
+        } else {
+            mcEntity = ((FoliaTaskManager) TaskManager.taskManager()).syncWith(craftEntity::getHandle, craftEntity);
+        }
+        // FAWE-Folia end
 
         String id = getEntityId(mcEntity);
         EntityType type = com.sk89q.worldedit.world.entity.EntityTypes.get(id);
@@ -572,7 +581,8 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
                 .getValue(Identifier.tryParse(feature.id()));
 
         com.sk89q.worldedit.bukkit.adapter.impl.fawe.v26_1.FaweBlockStateListPopulator populator = new FaweBlockStateListPopulator(serverLevel);
-        List<CraftBlockState> placed = TaskManager.taskManager().sync(() -> {
+        // FAWE-Folia start - world generation touches the region owning pt's chunk; must run there under Folia
+        List<CraftBlockState> placed = TaskManager.taskManager().syncAt(() -> {
             preCaptureStates(serverLevel);
             try {
                 if (!configuredFeature.place(
@@ -589,7 +599,8 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
             } finally {
                 postCaptureBlockStates(serverLevel);
             }
-        });
+        }, BukkitAdapter.adapt(world), pt.x() >> 4, pt.z() >> 4);
+        // FAWE-Folia end
 
         return placeFeatureIntoSession(editSession, populator, placed);
     }
@@ -609,7 +620,8 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
         TransformerLevelAccessor access = new TransformerLevelAccessor();
         FaweBlockStateListPopulator populator = new FaweBlockStateListPopulator(serverLevel);
         access.setDelegate(populator);
-        List<CraftBlockState> placed = TaskManager.taskManager().sync(() -> {
+        // FAWE-Folia start - structure generation touches the region owning chunkPos; must run there under Folia
+        List<CraftBlockState> placed = TaskManager.taskManager().syncAt(() -> {
             preCaptureStates(serverLevel);
             try {
                 StructureStart structureStart = structure.generate(
@@ -658,7 +670,8 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
             } finally {
                 postCaptureBlockStates(serverLevel);
             }
-        });
+        }, BukkitAdapter.adapt(world), chunkPos.x, chunkPos.z);
+        // FAWE-Folia end
 
         return placeFeatureIntoSession(editSession, populator, placed);
     }
@@ -679,7 +692,8 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
                 .getValue(Identifier.tryParse(treeType.id()));
 
         FaweBlockStateListPopulator populator = new FaweBlockStateListPopulator(serverLevel);
-        List<CraftBlockState> placed = TaskManager.taskManager().sync(() -> {
+        // FAWE-Folia start - tree generation touches the region owning pt's chunk; must run there under Folia
+        List<CraftBlockState> placed = TaskManager.taskManager().syncAt(() -> {
             preCaptureStates(serverLevel);
             try {
                 if (!placedFeature.place(
@@ -696,7 +710,8 @@ public final class PaperweightFaweAdapter extends FaweAdapter<net.minecraft.nbt.
             } finally {
                 postCaptureBlockStates(serverLevel);
             }
-        });
+        }, BukkitAdapter.adapt(world), pt.x() >> 4, pt.z() >> 4);
+        // FAWE-Folia end
 
         return placeFeatureIntoSession(session, populator, placed);
     }

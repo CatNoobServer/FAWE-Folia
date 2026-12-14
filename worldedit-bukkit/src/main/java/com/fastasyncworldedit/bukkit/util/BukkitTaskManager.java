@@ -1,10 +1,12 @@
 package com.fastasyncworldedit.bukkit.util;
 
 import com.fastasyncworldedit.core.util.TaskManager;
+import com.sk89q.worldedit.world.World;
 import org.bukkit.Bukkit;
 import org.bukkit.plugin.Plugin;
 
 import javax.annotation.Nonnull;
+import java.util.function.Supplier;
 
 public class BukkitTaskManager extends TaskManager {
 
@@ -50,5 +52,18 @@ public class BukkitTaskManager extends TaskManager {
             Bukkit.getScheduler().cancelTask(task);
         }
     }
+
+    // FAWE-Folia start - non-Folia platforms have a single ticking thread, so running the supplier via the existing
+    // main-thread-aware sync() already satisfies "run on the thread that owns this chunk".
+    @Override
+    public <T> T syncAt(final Supplier<T> supplier, final World world, final int chunkX, final int chunkZ) {
+        return sync(supplier);
+    }
+
+    @Override
+    public void taskAt(@Nonnull final Runnable runnable, final World world, final int chunkX, final int chunkZ) {
+        task(runnable);
+    }
+    // FAWE-Folia end
 
 }

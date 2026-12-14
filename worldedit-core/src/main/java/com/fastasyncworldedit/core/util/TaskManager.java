@@ -5,6 +5,7 @@ import com.fastasyncworldedit.core.configuration.Settings;
 import com.fastasyncworldedit.core.queue.implementation.QueueHandler;
 import com.fastasyncworldedit.core.util.task.RunnableVal;
 import com.sk89q.worldedit.internal.util.LogManagerCompat;
+import com.sk89q.worldedit.world.World;
 import org.apache.logging.log4j.Logger;
 
 import javax.annotation.Nonnull;
@@ -363,7 +364,7 @@ public abstract class TaskManager {
      * - Usually wait time is around 25ms<br>
      */
     public <T> T sync(final Supplier<T> function) {
-        if (Fawe.isMainThread()) {
+        if (Fawe.isMainThread() || (FoliaSupport.isFolia() && FoliaSupport.isTickThread())) {
             return function.get();
         }
         try {
@@ -372,5 +373,17 @@ public abstract class TaskManager {
             throw new RuntimeException(e);
         }
     }
+
+    // FAWE-Folia start - run a task on the region thread that owns the given chunk, waiting for the result. Off Folia (and
+    // when already on the owning thread) this is equivalent to running inline. Used to guard third-party extents whose
+    // Bukkit-API reads must happen on the correct region thread (see FoliaThirdPartyExtent).
+    public abstract <T> T syncAt(final Supplier<T> supplier, final World world, final int chunkX, final int chunkZ);
+
+    /**
+     * Run a task on the region thread that owns the given chunk, without waiting for it to finish. Off Folia this is
+     * equivalent to {@link #task(Runnable)} since there is only one ticking thread.
+     */
+    public abstract void taskAt(@Nonnull final Runnable runnable, final World world, final int chunkX, final int chunkZ);
+    // FAWE-Folia end
 
 }
